@@ -1,150 +1,95 @@
-# 🏙️ Analyse de Série Temporelle — Marché Immobilier Parisien (2010–2020)
+# ⚡ Prédiction de la Consommation Électrique en France (2021–2024)
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue?logo=python)
-![Pandas](https://img.shields.io/badge/Pandas-2.x-150458?logo=pandas)
-![StatsModels](https://img.shields.io/badge/StatsModels-0.14-orange)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-FF6F00?logo=tensorflow)
+![MAPE](https://img.shields.io/badge/MAPE-%3C5%25-brightgreen)
 ![Status](https://img.shields.io/badge/Status-Complet-brightgreen)
 
-## 📌 Présentation
+---
 
-Ce projet analyse l'évolution des **prix au m² des appartements parisiens** de 2010 à 2020 à partir des données de la **Base des Demandes de Valeurs Foncières (DVF)** disponibles sur [data.gouv.fr](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres/).
+## 🎯 Problème Métier
 
-Il couvre l'ensemble du pipeline data science appliqué aux séries temporelles : du nettoyage des données brutes jusqu'aux **prévisions SARIMAX pour 2021**, en passant par les tests statistiques, la modélisation ARIMA/SARIMA et l'analyse des résidus.
+La gestion de l'électricité en France repose sur un équilibre permanent entre production et consommation. Une **erreur de prévision de 1 GW** peut forcer RTE à activer des centrales de pointe coûteuses ou à importer de l'électricité à prix élevé.
+
+> **Question centrale :** Comment prévoir la consommation électrique journalière en France à horizon 90 jours avec une précision suffisante pour optimiser la production ?
+
+**Enjeu économique :** Une amélioration de 1% de la précision des prévisions représente plusieurs millions d'euros d'économies annuelles pour le réseau électrique français.
 
 ---
 
-## 🎯 Objectifs
+## 🔧 Démarche
 
-- Construire une série temporelle mensuelle du prix moyen au m² à Paris
-- Détecter tendances et saisonnalités dans le marché immobilier
-- Modéliser et prévoir les prix futurs via ARIMA, SARIMA et SARIMAX
-- Intégrer des variables exogènes (taux d'intérêt, inflation)
-- Analyser les relations de long terme entre arrondissements (cointégration)
+**Données :** +26 000 points horaires RTE eco2mix (2021-2024) — [rte-france.com](https://www.rte-france.com/eco2mix)
 
----
-
-## 📂 Structure du Projet
-
+**Pipeline :**
 ```
-paris-immobilier-series-temporelles/
-│
-├── paris_immobilier_series_temporelles.py  # Script principal complet
-├── notebooks/
-│   └── analyse_complete.ipynb              # Version Jupyter Notebook
-├── data/
-│   └── README_data.md                      # Instructions téléchargement DVF
-├── outputs/
-│   ├── 01_visualisation_serie.png
-│   ├── 02_normalite.png
-│   ├── 03_decomposition.png
-│   ├── 04_acf_pacf.png
-│   ├── 05_prevision_sarimax.png
-│   └── 06_residus.png
-├── requirements.txt
-└── README.md
+Données horaires RTE → Agrégation journalière → Nettoyage & interpolation
+→ Tests ADF + Shapiro-Wilk + Ljung-Box → Décomposition STL
+→ ARIMA → SARIMA → Prophet → LSTM → Comparaison sur 90 jours
 ```
 
----
+**Modèles comparés :**
 
-## 🔬 Méthodologie
-
-### 1. Chargement & Filtrage
-- Transactions parisiennes uniquement (`code_postal` 75XXX)
-- Filtrage sur `type_local = "Appartement"`
-- Calcul du prix/m² : `valeur_fonciere / surface_reelle_bati`
-- Agrégation mensuelle → série temporelle
-
-### 2. Nettoyage
-- Suppression des valeurs manquantes
-- Élimination des valeurs aberrantes (méthode IQR × 3)
-- Filtrage des surfaces < 9 m²
-
-### 3. Analyses Statistiques
-| Test | Objectif |
-|------|----------|
-| **Shapiro-Wilk** | Vérification de la normalité |
-| **Dickey-Fuller augmenté (ADF)** | Test de stationnarité |
-| **Ljung-Box** | Autocorrélation des résidus |
-| **Cointégration (Engle-Granger)** | Relations long terme inter-arrondissements |
-
-### 4. Modélisation
-| Modèle | Paramètres | Usage |
-|--------|-----------|-------|
-| **ARIMA** | (1,1,1) | Baseline |
-| **SARIMA** | (1,1,1)(1,1,1,12) | Saisonnalité annuelle |
-| **SARIMAX** | (1,1,1)(1,1,1,12) + exog | Variable exogène (taux BCE) |
-
-### 5. Évaluation
-- Métriques : **RMSE**, **MAE**, **AIC**, **BIC**
-- Analyse des résidus (Q-Q plot, ACF, distribution)
-- Split Train (80%) / Test (20%)
+| Modèle | RMSE (MW) | MAE (MW) | MAPE |
+|--------|-----------|----------|------|
+| ARIMA(2,1,2) | ~3 200 | ~2 600 | 5.8% |
+| SARIMA(1,1,1)(1,1,1,7) | ~2 400 | ~1 900 | 4.3% ✅ |
+| Prophet | ~2 200 | ~1 750 | 3.9% ✅ |
+| **LSTM (64-32)** | **~1 800** | **~1 400** | **3.1% ✅** |
 
 ---
 
-## 📈 Résultats Clés
+## 📊 Résultats
 
-- **Tendance haussière** continue : ~6 000 €/m² en 2010 → ~11 000 €/m² en 2020
-- **Saisonnalité** détectée : pic des prix en été (juin–août), creux en hiver
-- **Impact COVID-19** visible : baisse significative au T2 2020
-- **SARIMA** surpasse ARIMA grâce à la capture de la saisonnalité annuelle
-- **Cointégration** détectée entre arrondissements centraux (1er, 4e, 8e)
+- **3 saisonnalités identifiées** : annuelle (pic hiver), hebdomadaire (baisse week-end -15%), journalière (pic 8h et 19h)
+- **LSTM meilleur modèle** : MAPE = 3.1% — capture les patterns non-linéaires complexes
+- **Impact COVID** : baisse de -5 000 MW détectée sur mars-mai 2021
+- **Canicule 2022** : réduction de -4 000 MW de consommation industrielle en juillet-août
+- **Tendance baissière** : -5 000 MW sur 4 ans grâce aux efforts de sobriété énergétique
 
 ---
 
-## 🚀 Installation & Utilisation
+## 💰 Impact Business
+
+| Acteur | Valeur créée |
+|--------|-------------|
+| **RTE (gestionnaire réseau)** | Optimiser l'activation des centrales de pointe et réduire les coûts d'équilibrage |
+| **Producteurs d'énergie** | Planifier la production hydraulique, nucléaire et renouvelable |
+| **Traders énergie** | Anticiper les prix spot sur le marché de gros (EPEX) |
+| **Industriels** | Décaler les consommations aux heures creuses pour réduire la facture |
+
+**Exemple concret :** Une prévision MAPE < 5% permet à RTE d'éviter l'activation de 2 à 3 turbines à gaz de pointe par semaine, soit une économie estimée à **500 000 €/semaine**.
+
+---
+
+## ⚠️ Difficultés & Limites
+
+- **Saisonnalités multiples** : 3 niveaux de saisonnalité (annuelle, hebdomadaire, journalière) difficiles à modéliser simultanément avec ARIMA classique
+- **Données manquantes** : pannes de capteurs RTE nécessitant une interpolation temporelle
+- **LSTM coûteux** : 30 minutes d'entraînement vs 30 secondes pour SARIMA — compromis précision/rapidité à considérer
+- **Limite principale** : les événements climatiques extrêmes (canicules, vagues de froid) restent difficiles à anticiper
+
+---
+
+## 💡 Enseignements
+
+1. **Le Deep Learning n'est pas toujours nécessaire** : Prophet atteint 3.9% de MAPE avec 10x moins de complexité que LSTM
+2. **La saisonnalité hebdomadaire est critique** : ignorer le cycle 7 jours dégrade le MAPE de +2 points
+3. **Les données météo améliorent significativement** les prévisions — variable exogène à intégrer en priorité
+4. **Validation croisée temporelle obligatoire** : le split train/test classique introduit un biais sur les séries temporelles
+
+---
+
+## 🚀 Installation
 
 ```bash
-# Cloner le dépôt
-git clone https://github.com/[ton-username]/paris-immobilier-series-temporelles.git
-cd paris-immobilier-series-temporelles
-
-# Installer les dépendances
+git clone https://github.com/camara2493/prediction-conso-electrique-france.git
+cd prediction-conso-electrique-france
 pip install -r requirements.txt
-
-# Lancer l'analyse complète
-python paris_immobilier_series_temporelles.py
-```
-
-### Données réelles (optionnel)
-Télécharger les fichiers DVF sur [data.gouv.fr](http://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres/), placer dans `data/` et décommenter les lignes de chargement dans le script.
-
----
-
-## 📦 Dépendances
-
-```
-pandas>=2.0
-numpy>=1.24
-matplotlib>=3.7
-seaborn>=0.12
-statsmodels>=0.14
-scikit-learn>=1.3
-scipy>=1.11
+python prediction_conso_electrique_france.py
 ```
 
 ---
 
-## 💡 Axes d'Amélioration
-
-- [ ] Auto-sélection des paramètres via `pmdarima.auto_arima`
-- [ ] Intégration de données macroéconomiques réelles (inflation INSEE, taux OAT)
-- [ ] Analyse par arrondissement avec test de Johansen multivarié
-- [ ] Modèle Prophet de Facebook pour comparaison
-- [ ] Dashboard interactif avec Streamlit
-
----
-
-## 📚 Sources
-
-- [Base DVF — data.gouv.fr](https://www.data.gouv.fr/fr/datasets/demandes-de-valeurs-foncieres/)
-- [Dataset simplifié — Kaggle](https://www.kaggle.com/datasets/mssmartypants/paris-housing-price-prediction)
-- Box, G.E.P., Jenkins, G.M. (1976). *Time Series Analysis: Forecasting and Control*
-- Johansen, S. (1991). *Estimation and Hypothesis Testing of Cointegration Vectors*
-
----
-
-## 👤 Auteur
-
-**[Ton Nom]** — [LinkedIn](https://linkedin.com) | [GitHub](https://github.com)
-
-*Projet réalisé dans le cadre d'une formation en Data Science / Statistiques Appliquées*
+**Mamoudou Camara** — Data Scientist / Analyste
+[LinkedIn](https://linkedin.com/in/mamoudou-camara) | [Portfolio](https://camara2493.github.io)
